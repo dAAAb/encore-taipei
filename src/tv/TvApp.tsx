@@ -87,6 +87,29 @@ export function TvApp() {
       )
   }, [])
 
+  // iOS only lets sound start inside a click / touchend; if the first tap did not take (or a call interrupted the
+  // audio), the next tap anywhere brings it back.
+  useEffect(() => {
+    const wake = () => {
+      if (sfx.ctx && !sfx.running) void sfx.unlock()
+    }
+    const opts = { capture: true, passive: true }
+    for (const ev of ['touchend', 'click', 'keydown']) window.addEventListener(ev, wake, opts)
+    return () => {
+      for (const ev of ['touchend', 'click', 'keydown']) window.removeEventListener(ev, wake, opts)
+    }
+  }, [])
+
+  const [needSound, setNeedSound] = useState(false)
+  useEffect(() => {
+    if (phase !== 'intro') {
+      setNeedSound(false)
+      return
+    }
+    const id = window.setInterval(() => setNeedSound(!sfx.running), 600)
+    return () => window.clearInterval(id)
+  }, [phase])
+
   useEffect(() => {
     const unsub = useTv.subscribe((s, prev) => {
       if (s.volume !== prev.volume || s.muted !== prev.muted) sfx.setLevel(s.volume, s.muted)
@@ -450,6 +473,17 @@ export function TvApp() {
       )}
 
       {arriving > 0 && <div key={arriving} className="arrive-flash pointer-events-none fixed inset-0 z-50 bg-white" />}
+
+      {phase === 'intro' && !fading && needSound && (
+        <button
+          type="button"
+          className="sound-hint fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-30 inline-flex items-center gap-2 rounded-full border-2 border-[#ffd400]/80 bg-black/60 px-4 py-1.5 text-sm font-black text-[#ffd400] backdrop-blur"
+          onClick={() => void sfx.unlock().then(() => setNeedSound(!sfx.running))}
+        >
+          <Volume2 className="sound-hint-icon size-4 shrink-0" aria-hidden />
+          點一下開聲音
+        </button>
+      )}
 
       {phase === 'intro' && !fading && (
         <button
