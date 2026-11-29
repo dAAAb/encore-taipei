@@ -261,7 +261,7 @@ export function RoomStage({
         scene.background = new THREE.Color('#14100a')
         scene.fog = new THREE.Fog('#2b2412', 6, 34)
       }}
-      onPointerDown={onTvClick}
+      onClick={onTvClick}
     >
       <Suspense fallback={null}>
         {season === '2099' ? (

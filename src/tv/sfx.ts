@@ -20,10 +20,33 @@ class Sfx {
     return this.ctx
   }
 
-  /** Call from a user gesture. */
+  /**
+   * Call from a user gesture (click / touchend, not pointerdown). On iOS the "playback" audio session keeps the
+   * ring/silent switch from muting Web Audio, and a one-sample silent buffer started inside the gesture is what
+   * actually opens the output on older WebKit.
+   */
   async unlock() {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+    if (session && session.type !== 'playback') {
+      try {
+        session.type = 'playback'
+      } catch {
+        /* not settable here */
+      }
+    }
     const ctx = this.ensure()
-    if (ctx.state !== 'running') await ctx.resume().catch(() => {})
+    if (ctx.state !== 'running') {
+      const blip = ctx.createBufferSource()
+      blip.buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
+      blip.connect(ctx.destination)
+      blip.start()
+      await ctx.resume().catch(() => {})
+    }
+  }
+
+  /** Whether sound can actually be heard right now (false until a gesture has unlocked it). */
+  get running() {
+    return this.ctx?.state === 'running'
   }
 
   setLevel(volume: number, muted: boolean) {
